@@ -40,7 +40,9 @@ pickup ページにアクセスする必要がないので、**他のリダイ�
 
 ### 2. スクリプトをインストール
 
-`yahoo-news-redirect.user.js` をクリックして、「インストール」ボタンを押すだけ。
+**[こちらからインストール](https://raw.githubusercontent.com/meikenakinori/yahoo-news-redirect/main/yahoo-news-redirect.user.js)**
+
+上記のリンクをクリックすると、Userscript管理拡張が自動的に検出して「インストール」ボタンが表示されます。
 
 ## 使い方
 
