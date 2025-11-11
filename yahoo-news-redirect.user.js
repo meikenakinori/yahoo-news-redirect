@@ -251,7 +251,8 @@
 
     // 創建或更新狀態指示器
     function updateStatusIndicator(status) {
-        const logo = document.querySelector('#yjsmhSLogo');
+        // 先嘗試移動版的 logo，再嘗試電腦版的 logo
+        const logo = document.querySelector('#yjsmhSLogo') || document.querySelector('#mhLogo');
         if (!logo) return;
 
         const parent = logo.parentElement;
