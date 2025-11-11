@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Yahoo News Pickup to Article Redirector
 // @namespace    http://tampermonkey.net/
-// @version      2.1
-// @description  Replace Yahoo News pickup links with direct article links from RSS (All Categories) - with visual status indicator
+// @version      2.2
+// @description  Replace Yahoo News pickup links with direct article links from RSS (All Categories) - with visual status indicator and SPA navigation support
 // @author       You
 // @match        https://news.yahoo.co.jp/*
 // @grant        GM_xmlhttpRequest
@@ -41,6 +41,7 @@
     // 全局連結映射表
     const globalLinkMap = new Map();
     let loadedFeeds = 0;
+    let currentLoadedCategory = null;
 
     // 檢測當前頁面分類
     function getCurrentCategory() {
@@ -121,6 +122,7 @@
         if (currentRss) {
             console.log(`Yahoo News: Loading current category [${currentCategory}]`);
             await fetchRSS(currentCategory, currentRss);
+            currentLoadedCategory = currentCategory;
 
             // 使用 setTimeout 確保 DOM 完全加載後再替換
             setTimeout(() => {
@@ -147,6 +149,34 @@
         observeDOMChanges(globalLinkMap);
     }
 
+    // 處理分類變化
+    async function handleCategoryChange() {
+        const newCategory = getCurrentCategory();
+
+        // 如果分類沒有改變，不做處理
+        if (newCategory === currentLoadedCategory) {
+            return;
+        }
+
+        console.log(`Yahoo News: Category changed from [${currentLoadedCategory}] to [${newCategory}]`);
+        currentLoadedCategory = newCategory;
+
+        const newRss = RSS_FEEDS[newCategory];
+        if (!newRss) return;
+
+        // 顯示 loading 狀態
+        updateStatusIndicator('loading');
+
+        // 如果該分類的 RSS 還沒加載過，優先加載它
+        console.log(`Yahoo News: Loading category [${newCategory}]`);
+        await fetchRSS(newCategory, newRss);
+
+        // 替換連結
+        setTimeout(() => {
+            replaceLinks(globalLinkMap);
+        }, 100);
+    }
+
     // 初始化
     if (document.readyState === 'loading') {
         // DOM 還沒加載完成，等待 DOMContentLoaded 事件
@@ -171,6 +201,53 @@
             }, 100);
         }
     });
+
+    // 監聽 URL 變化（用於 SPA 導航）
+    let lastUrl = location.href;
+
+    // 監聽 popstate 事件（瀏覽器前進/後退按鈕）
+    window.addEventListener('popstate', function() {
+        if (location.href !== lastUrl) {
+            lastUrl = location.href;
+            handleCategoryChange();
+        }
+    });
+
+    // 攔截 pushState 和 replaceState（用於檢測 SPA 導航）
+    const originalPushState = history.pushState;
+    const originalReplaceState = history.replaceState;
+
+    history.pushState = function() {
+        originalPushState.apply(this, arguments);
+        if (location.href !== lastUrl) {
+            lastUrl = location.href;
+            handleCategoryChange();
+        }
+    };
+
+    history.replaceState = function() {
+        originalReplaceState.apply(this, arguments);
+        if (location.href !== lastUrl) {
+            lastUrl = location.href;
+            handleCategoryChange();
+        }
+    };
+
+    // 使用 MutationObserver 監聽 URL 變化（作為後備方案）
+    const titleElement = document.querySelector('title');
+    if (titleElement) {
+        const urlObserver = new MutationObserver(function() {
+            if (location.href !== lastUrl) {
+                lastUrl = location.href;
+                handleCategoryChange();
+            }
+        });
+
+        urlObserver.observe(titleElement, {
+            childList: true,
+            subtree: true
+        });
+    }
 
     // 創建或更新狀態指示器
     function updateStatusIndicator(status) {
